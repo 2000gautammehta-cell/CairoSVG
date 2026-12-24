@@ -5,6 +5,8 @@ This module handles clips, gradients, masks, patterns and external nodes.
 
 """
 
+from copy import copy
+
 from .bounding_box import calculate_bounding_box, is_non_empty_bounding_box
 from .features import match_features
 from .helpers import paint, size, transform
@@ -218,7 +220,8 @@ def draw_gradient(surface, node, name, opacity):
 
 def draw_pattern(surface, node, name, opacity):
     """Draw a pattern image."""
-    pattern_node = surface.patterns[name]
+    # Geometry and opacity belong to this use, not to the shared definition.
+    pattern_node = copy(surface.patterns[name])
     pattern_node['opacity'] = float(pattern_node.get('opacity', 1)) * opacity
     pattern_node.tag = 'g'
     transform(surface, pattern_node.get('patternTransform'))

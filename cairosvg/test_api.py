@@ -10,6 +10,7 @@ import sys
 
 import cairocffi as cairo
 import pytest
+from PIL import Image
 
 from . import SURFACES, VERSION, parser, surface, svg2pdf, svg2png
 from .__main__ import main
@@ -191,3 +192,33 @@ def test_script(tmp_path):
     # Explicit -f wins
     assert not test_main([svg_filename, '-o', str(temp_3), '-f', 'pdf'])
     assert read_file(str(temp_3))[:100] == expected_pdf
+
+
+@pytest.mark.parametrize('pattern_attributes, content_attributes', [
+    ('patternContentUnits="objectBoundingBox"', 'width=".25" height="1"'),
+    ('viewBox="0 0 10 10"', 'width="5" height="10"'),
+])
+@pytest.mark.parametrize('opacity', [1, .5])
+def test_reused_pattern(pattern_attributes, content_attributes, opacity):
+    """Drawing a pattern must preserve its definition for later fills."""
+    svg = f"""
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+          <defs>
+            <pattern id="p" width=".5" height="1" {pattern_attributes}>
+              <rect {content_attributes} fill="red" />
+            </pattern>
+          </defs>
+          <rect width="20" height="10"
+                fill="url(#p)" fill-opacity="{opacity}"/>
+          <rect y="10" width="20" height="10"
+                fill="url(#p)" fill-opacity="{opacity}"/>
+        </svg>
+    """
+    image = Image.open(io.BytesIO(svg2png(svg.encode()))).convert('RGBA')
+    red = (255, 0, 0, round(opacity * 255))
+    transparent = (0, 0, 0, 0)
+    for y in (5, 15):
+        assert image.getpixel((2, y)) == red
+        assert image.getpixel((7, y)) == transparent
+        assert image.getpixel((12, y)) == red
+        assert image.getpixel((17, y)) == transparent
